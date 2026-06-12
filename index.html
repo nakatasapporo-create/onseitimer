@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>おとタイマー - 音でかんじるタイマー</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* アニメーションと視覚補助 */
+    .pulse-slow {
+      animation: pulse 2s infinite;
+    }
+    .pulse-fast {
+      animation: pulse 0.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.9; }
+    }
+    /* アクティブなボタンの強調表示 */
+    .preset-active {
+      border: 6px solid #10B981 !important;
+      background-color: #047857 !important;
+      color: white !important;
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between font-sans select-none overflow-x-hidden">
+
+  <!-- ヘッダー -->
+  <header class="bg-slate-800 p-4 shadow-md text-center">
+    <h1 class="text-3xl font-extrabold text-amber-400 tracking-wider flex justify-center items-center gap-2">
+      <i data-lucide="volume-2" class="w-8 h-8"></i>
+      おとタイマー
+    </h1>
+    <p class="text-xs text-slate-400 mt-1">おとの はやさと たかさで じかんが わかるよ</p>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-grow flex flex-col items-center justify-center p-6 gap-6 max-w-md mx-auto w-full">
+    
+    <!-- 状態表示エリア（大きく色が変わる） -->
+    <div id="status-card" class="w-full bg-slate-800 rounded-3xl p-8 text-center shadow-2xl border-4 border-slate-700 transition-all duration-300">
+      <div id="status-icon-container" class="w-24 h-24 bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i id="status-icon" data-lucide="hourglass" class="w-12 h-12 text-slate-300"></i>
+      </div>
+      <h2 id="status-text" class="text-3xl font-bold mb-2">じかんを えらんでね</h2>
+      <p id="sub-status-text" class="text-slate-400 text-sm">したのボタンから じかんを えらべます</p>
+      
+      <!-- 補助的なデジタル数字表示（サポートスタッフや保護者用、通常は小さめでOK） -->
+      <div id="digital-display" class="text-5xl font-mono mt-4 font-bold text-slate-500 tracking-widest">
+        00:00
+      </div>
+    </div>
+
+    <!-- 時間設定プリセット（大きくて押しやすいボタン） -->
+    <div id="setup-panel" class="w-full space-y-4">
+      <p class="text-sm text-slate-400 font-bold text-center">⏰ なんぷんに する？</p>
+      <div class="grid grid-cols-2 gap-4">
+        <button onclick="selectPreset(1, this)" class="preset-btn h-20 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl font-black text-2xl flex flex-col items-center justify-center border-4 border-amber-600 shadow-lg transition-all active:scale-95">
+          <span>1 ぷん</span>
+          <span class="text-xs font-normal opacity-90">みじかい じかん</span>
+        </button>
+        <button onclick="selectPreset(3, this)" class="preset-btn h-20 bg-blue-500 hover:bg-blue-400 text-slate-950 rounded-2xl font-black text-2xl flex flex-col items-center justify-center border-4 border-blue-600 shadow-lg transition-all active:scale-95">
+          <span>3 ぷん</span>
+          <span class="text-xs font-normal opacity-90">カップラーメンくらい</span>
+        </button>
+        <button onclick="selectPreset(5, this)" class="preset-btn h-20 bg-purple-500 hover:bg-purple-400 text-slate-950 rounded-2xl font-black text-2xl flex flex-col items-center justify-center border-4 border-purple-600 shadow-lg transition-all active:scale-95">
+          <span>5 ぷん</span>
+          <span class="text-xs font-normal opacity-90">すこし ながい</span>
+        </button>
+        <button onclick="selectPreset(10, this)" class="preset-btn h-20 bg-red-500 hover:bg-red-400 text-slate-950 rounded-2xl font-black text-2xl flex flex-col items-center justify-center border-4 border-red-600 shadow-lg transition-all active:scale-95">
+          <span>10 ぷん</span>
+          <span class="text-xs font-normal opacity-90">しっかり お片付け</span>
+        </button>
+      </div>
+
+      <!-- 自由設定スライダー -->
+      <div class="bg-slate-800 p-4 rounded-2xl border-2 border-slate-700 mt-2">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-xs text-slate-400 font-bold">1ぷん〜30ぷん でえらぶ</span>
+          <span id="slider-val" class="text-lg font-bold text-amber-400">1 ぷん</span>
+        </div>
+        <input type="range" id="time-slider" min="1" max="30" value="1" oninput="onSliderChange(this.value)" class="w-full h-3 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500">
+      </div>
+    </div>
+
+    <!-- 操作ボタン -->
+    <div class="w-full flex gap-4 mt-2">
+      <!-- スタート / ストップ ボタン（超巨大設計） -->
+      <button id="primary-btn" onclick="toggleTimer()" class="flex-grow h-24 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-3xl font-black rounded-3xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95 border-b-8 border-emerald-700">
+        <i id="primary-icon" data-lucide="play" class="w-8 h-8 fill-current"></i>
+        <span id="primary-text">スタート！</span>
+      </button>
+
+      <!-- リセットボタン -->
+      <button id="reset-btn" onclick="resetTimer()" class="w-24 h-24 bg-slate-700 hover:bg-slate-600 text-slate-200 text-lg font-bold rounded-3xl shadow-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95 border-b-8 border-slate-800">
+        <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+        <span>やりなおす</span>
+      </button>
+    </div>
+
+  </main>
+
+  <!-- フッター設定 & 音チェック -->
+  <footer class="bg-slate-800 p-4 text-center border-t border-slate-700">
+    <p class="text-xs text-slate-400 mb-2">スタート前に、どんなおとか聴いてみよう！</p>
+    <div class="flex justify-center gap-3">
+      <button onclick="testSound('start')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-full text-xs font-bold flex items-center gap-1">
+        <i data-lucide="music" class="w-3.5 h-3.5 text-emerald-400"></i> はじめの音
+      </button>
+      <button onclick="testSound('tick-slow')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-full text-xs font-bold flex items-center gap-1">
+        <i data-lucide="volume-1" class="w-3.5 h-3.5 text-blue-400"></i> よゆうの音
+      </button>
+      <button onclick="testSound('tick-fast')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-full text-xs font-bold flex items-center gap-1">
+        <i data-lucide="volume-2" class="w-3.5 h-3.5 text-red-400"></i> あとすこしの音
+      </button>
+    </div>
+  </footer>
+
+  <!-- Web Audio API & ロジック -->
+  <script>
+    // Lucideアイコンの初期化
+    lucide.createIcons();
+
+    // タイマー状態管理
+    let totalSeconds = 60; // デフォルト1分
+    let remainingSeconds = 60;
+    let timerId = null;
+    let isRunning = false;
+
+    // 音声管理（Web Audio API）
+    let audioCtx = null;
+    let nextTickTimeout = null;
+
+    // 現在のアクティブなプリセットボタン
+    let activePresetBtn = null;
+
+    // 初期化時、最初のボタンをアクティブにする
+    window.onload = () => {
+      const firstBtn = document.querySelector('.preset-btn');
+      selectPreset(1, firstBtn);
+    };
+
+    // ユーザー操作や効果音の再生のためにAudioContextを取得
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // プリセット時間の選択
+    function selectPreset(minutes, btnElement) {
+      if (isRunning) return; // 動作中は変更不可
+      
+      totalSeconds = minutes * 60;
+      remainingSeconds = totalSeconds;
+      
+      // ボタンのハイライト更新
+      if (activePresetBtn) {
+        activePresetBtn.classList.remove('preset-active');
+      }
+      btnElement.classList.add('preset-active');
+      activePresetBtn = btnElement;
+
+      // スライダーの位置も合わせる
+      document.getElementById('time-slider').value = minutes;
+      document.getElementById('slider-val').innerText = `${minutes} ぷん`;
+
+      updateDisplay();
+      playConfirmSound(minutes);
+    }
+
+    // スライダーが変更されたとき
+    function onSliderChange(minutes) {
+      if (isRunning) return;
+      
+      totalSeconds = minutes * 60;
+      remainingSeconds = totalSeconds;
+      
+      document.getElementById('slider-val').innerText = `${minutes} ぷん`;
+      
+      // プリセットボタンのハイライトを外す（スライダー用のカスタム設定になるため）
+      if (activePresetBtn) {
+        activePresetBtn.classList.remove('preset-active');
+        activePresetBtn = null;
+      }
+
+      updateDisplay();
+      playConfirmSound(minutes);
+    }
+
+    // デジタル時計表示の更新
+    function updateDisplay() {
+      const minutes = Math.floor(remainingSeconds / 60);
+      const seconds = remainingSeconds % 60;
+      const displayStr = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+      document.getElementById('digital-display').innerText = displayStr;
+    }
+
+    // ==========================================
+    // 音のデザイン (Web Audio API を使用)
+    // ==========================================
+
+    // 指定された周波数、波形、長さで音を鳴らすヘルパー
+    function beep(frequency, duration, type = 'sine', volume = 0.5, fadeOut = true) {
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+      
+      gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+      if (fadeOut) {
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+      } else {
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime + duration - 0.05);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + duration);
+      }
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // 開始時のチャイム (ド・ミ・ソ♪ の和音・アルペジオ)
+    function playStartChime() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+      
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+        gain.gain.setValueAtTime(0.3, now + idx * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.15 + 0.6);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.15);
+        osc.stop(now + idx * 0.15 + 0.6);
+      });
+    }
+
+    // 折り返し地点 (残り50%) のチャイム (高めのピロパロ♪)
+    function playHalfwayChime() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const notes = [587.33, 440.00, 587.33, 659.25]; // D5, A4, D5, E5
+      
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+        gain.gain.setValueAtTime(0.4, now + idx * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.12 + 0.4);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.12);
+        osc.stop(now + idx * 0.12 + 0.4);
+      });
+    }
+
+    // 終了時のファンファーレ
+    function playEndFanfare() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      // 明るいメロディ
+      const melody = [
+        { f: 523.25, d: 0.15 }, // C5
+        { f: 523.25, d: 0.15 },
+        { f: 523.25, d: 0.15 },
+        { f: 523.25, d: 0.4 },
+        { f: 415.30, d: 0.4 },  // G#4
+        { f: 466.16, d: 0.4 },  // A#4
+        { f: 523.25, d: 0.8 }   // C5
+      ];
+      
+      let currentStartTime = now;
+      melody.forEach((note) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(note.f, currentStartTime);
+        gain.gain.setValueAtTime(0.4, currentStartTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, currentStartTime + note.d);
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.start(currentStartTime);
+        osc.stop(currentStartTime + note.d);
+        currentStartTime += note.d * 0.8; // 少し重ねる
+      });
+    }
+
+    // 設定変更時の確認音 (時間の長さに応じて高さを変える)
+    function playConfirmSound(minutes) {
+      // 1分〜30分を、低いドから高いドあたりまでにマッピング
+      const minFreq = 150;
+      const maxFreq = 450;
+      const freq = minFreq + ((minutes - 1) / 29) * (maxFreq - minFreq);
+      
+      beep(freq, 0.2, 'sawtooth', 0.15); // やわらかいノコギリ波
+    }
+
+    // ドンドン・ピピピなどの鼓動音 (状態に合わせて鳴らす)
+    function playTick() {
+      if (!isRunning) return;
+
+      const progress = remainingSeconds / totalSeconds;
+      
+      if (remainingSeconds <= 10) {
+        // ラスト10秒：緊迫したピピピピッ！
+        beep(880, 0.08, 'sine', 0.4, false); // 高いラ
+      } else if (progress <= 0.25) {
+        // 残り25%以下：せかせかした高めのトントン
+        beep(350, 0.05, 'triangle', 0.35); 
+        setTimeout(() => { if(isRunning && remainingSeconds > 10) beep(350, 0.05, 'triangle', 0.35); }, 150);
+      } else if (progress <= 0.5) {
+        // 残り50%〜25%：中テンポの中くらいのトントン
+        beep(220, 0.08, 'triangle', 0.3);
+        setTimeout(() => { if(isRunning && remainingSeconds > totalSeconds*0.25) beep(220, 0.08, 'triangle', 0.3); }, 220);
+      } else {
+        // 残り半分以上：ゆったりした低いトンドン
+        beep(120, 0.12, 'sine', 0.5);
+        setTimeout(() => { if(isRunning && remainingSeconds > totalSeconds*0.5) beep(120, 0.12, 'sine', 0.5); }, 300);
+      }
+    }
+
+    // テスト試聴用の再生関数
+    function testSound(type) {
+      initAudio();
+      if (type === 'start') {
+        playStartChime();
+      } else if (type === 'tick-slow') {
+        // ゆったり音
+        beep(120, 0.12, 'sine', 0.5);
+        setTimeout(() => beep(120, 0.12, 'sine', 0.5), 300);
+      } else if (type === 'tick-fast') {
+        // 焦る音
+        beep(350, 0.05, 'triangle', 0.35); 
+        setTimeout(() => beep(350, 0.05, 'triangle', 0.35), 150);
+      }
+    }
+
+    // ==========================================
+    // タイマー運行ロジック
+    // ==========================================
+
+    // 音のループ（テンポ）を制御する再帰スケジュール
+    function scheduleNextTick() {
+      if (!isRunning) return;
+
+      playTick();
+
+      // 残り時間に応じた音の間隔（テンポ）をミリ秒で計算
+      const progress = remainingSeconds / totalSeconds;
+      let interval = 2000; // 前半：2秒に1回
+
+      if (remainingSeconds <= 10) {
+        interval = 400; // ラスト10秒：0.4秒に1回
+      } else if (progress <= 0.25) {
+        interval = 800; // 後半25%：0.8秒に1回
+      } else if (progress <= 0.5) {
+        interval = 1200; // 後半50%：1.2秒に1回
+      }
+
+      nextTickTimeout = setTimeout(() => {
+        scheduleNextTick();
+      }, interval);
+    }
+
+    // タイマーのON/OFF
+    function toggleTimer() {
+      initAudio();
+
+      if (isRunning) {
+        // ストップ（一時停止）
+        pauseTimer();
+      } else {
+        // スタート
+        startTimer();
+      }
+    }
+
+    function startTimer() {
+      if (remainingSeconds <= 0) {
+        remainingSeconds = totalSeconds;
+      }
+      
+      isRunning = true;
+      playStartChime();
+
+      // UIを「実行中」に変更
+      document.getElementById('primary-text').innerText = 'ストップ！';
+      document.getElementById('primary-btn').className = "flex-grow h-24 bg-red-500 hover:bg-red-400 text-slate-950 text-3xl font-black rounded-3xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95 border-b-8 border-red-700";
+      
+      const icon = document.getElementById('primary-icon');
+      icon.setAttribute('data-lucide', 'square');
+      lucide.createIcons();
+
+      // セットアップパネルを操作不可に
+      document.getElementById('setup-panel').style.opacity = '0.3';
+      document.getElementById('setup-panel').style.pointerEvents = 'none';
+
+      // 状態カードの演出
+      updateStatusUI('run-slow');
+
+      // 1秒ごとの残り時間引き算ループ
+      timerId = setInterval(() => {
+        remainingSeconds--;
+        updateDisplay();
+        
+        // 中間点チェック（ぴったり半分になったとき、1度だけお知らせチャイム）
+        const half = Math.floor(totalSeconds / 2);
+        if (remainingSeconds === half && totalSeconds >= 10) {
+          playHalfwayChime();
+          updateStatusUI('run-medium');
+        }
+
+        // 25%以下になった時のビジュアル変更
+        const quarter = Math.floor(totalSeconds / 4);
+        if (remainingSeconds === quarter && totalSeconds >= 10) {
+          updateStatusUI('run-fast');
+        }
+
+        // ラスト10秒のビジュアル変更
+        if (remainingSeconds === 10) {
+          updateStatusUI('run-panic');
+        }
+
+        // 時間終了判定
+        if (remainingSeconds <= 0) {
+          onTimerFinished();
+        }
+      }, 1000);
+
+      // 音テンポループを開始
+      scheduleNextTick();
+    }
+
+    function pauseTimer() {
+      isRunning = false;
+      clearInterval(timerId);
+      clearTimeout(nextTickTimeout);
+
+      // UIを「一時停止中」に変更
+      document.getElementById('primary-text').innerText = 'つづける！';
+      document.getElementById('primary-btn').className = "flex-grow h-24 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-3xl font-black rounded-3xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95 border-b-8 border-emerald-700";
+      
+      const icon = document.getElementById('primary-icon');
+      icon.setAttribute('data-lucide', 'play');
+      lucide.createIcons();
+
+      updateStatusUI('paused');
+    }
+
+    function resetTimer() {
+      isRunning = false;
+      clearInterval(timerId);
+      clearTimeout(nextTickTimeout);
+      
+      remainingSeconds = totalSeconds;
+      updateDisplay();
+
+      // UIをリセット
+      document.getElementById('primary-text').innerText = 'スタート！';
+      document.getElementById('primary-btn').className = "flex-grow h-24 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-3xl font-black rounded-3xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95 border-b-8 border-emerald-700";
+      
+      const icon = document.getElementById('primary-icon');
+      icon.setAttribute('data-lucide', 'play');
+      lucide.createIcons();
+
+      document.getElementById('setup-panel').style.opacity = '1';
+      document.getElementById('setup-panel').style.pointerEvents = 'auto';
+
+      updateStatusUI('idle');
+      beep(180, 0.15, 'sine', 0.3); // ポン、とリセット音
+    }
+
+    function onTimerFinished() {
+      isRunning = false;
+      clearInterval(timerId);
+      clearTimeout(nextTickTimeout);
+
+      remainingSeconds = 0;
+      updateDisplay();
+      playEndFanfare();
+
+      updateStatusUI('finished');
+
+      // 5秒後に自動的に初期状態へ戻れるようにする
+      setTimeout(() => {
+        if (!isRunning && remainingSeconds === 0) {
+          resetTimer();
+        }
+      }, 6000);
+    }
+
+    // ==========================================
+    // UIアニメーション・見やすさ演出の制御
+    // ==========================================
+    function updateStatusUI(state) {
+      const card = document.getElementById('status-card');
+      const iconContainer = document.getElementById('status-icon-container');
+      const icon = document.getElementById('status-icon');
+      const text = document.getElementById('status-text');
+      const subText = document.getElementById('sub-status-text');
+      const digital = document.getElementById('digital-display');
+
+      // 一旦クラスをクリア
+      card.className = "w-full rounded-3xl p-8 text-center shadow-2xl border-4 transition-all duration-500 ";
+      iconContainer.className = "w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4 transition-all duration-500 ";
+      card.classList.remove('pulse-slow', 'pulse-fast');
+
+      switch (state) {
+        case 'idle':
+          card.classList.add('bg-slate-800', 'border-slate-700');
+          iconContainer.classList.add('bg-slate-700');
+          icon.setAttribute('data-lucide', 'hourglass');
+          icon.className = "w-12 h-12 text-slate-300";
+          text.innerText = "じかんを えらんでね";
+          text.className = "text-3xl font-bold mb-2 text-slate-100";
+          subText.innerText = "したのボタンから じかんを えらべます";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-slate-500 tracking-widest";
+          break;
+
+        case 'run-slow':
+          card.classList.add('bg-blue-950', 'border-blue-500', 'pulse-slow');
+          iconContainer.classList.add('bg-blue-900');
+          icon.setAttribute('data-lucide', 'play');
+          icon.className = "w-12 h-12 text-blue-300";
+          text.innerText = "まだまだ よゆう♪";
+          text.className = "text-3xl font-bold mb-2 text-blue-300";
+          subText.innerText = "ゆっくりした おとが してるよ";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-blue-400 tracking-widest";
+          break;
+
+        case 'run-medium':
+          card.classList.add('bg-purple-950', 'border-purple-500', 'pulse-slow');
+          iconContainer.classList.add('bg-purple-900');
+          icon.setAttribute('data-lucide', 'play');
+          icon.className = "w-12 h-12 text-purple-300";
+          text.innerText = "はんぶん きたよ！";
+          text.className = "text-3xl font-bold mb-2 text-purple-300";
+          subText.innerText = "おとが すこし はやくなったよ";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-purple-400 tracking-widest";
+          break;
+
+        case 'run-fast':
+          card.classList.add('bg-orange-950', 'border-orange-500', 'pulse-slow');
+          iconContainer.classList.add('bg-orange-900');
+          icon.setAttribute('data-lucide', 'timer');
+          icon.className = "w-12 h-12 text-orange-300";
+          text.innerText = "あとすこし だよ！";
+          text.className = "text-3xl font-bold mb-2 text-orange-300";
+          subText.innerText = "いそぐ おとに かわったよ";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-orange-400 tracking-widest";
+          break;
+
+        case 'run-panic':
+          card.classList.add('bg-red-950', 'border-red-500', 'pulse-fast');
+          iconContainer.classList.add('bg-red-900');
+          icon.setAttribute('data-lucide', 'alarm-clock');
+          icon.className = "w-12 h-12 text-red-200";
+          text.innerText = "ラストスパート！";
+          text.className = "text-3xl font-bold mb-2 text-red-300";
+          subText.innerText = "ピピピピ！ 急げ急げ！";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-red-400 tracking-widest";
+          break;
+
+        case 'paused':
+          card.classList.add('bg-slate-800', 'border-amber-500');
+          iconContainer.classList.add('bg-slate-700');
+          icon.setAttribute('data-lucide', 'pause');
+          icon.className = "w-12 h-12 text-amber-400";
+          text.innerText = "おやすみちゅう";
+          text.className = "text-3xl font-bold mb-2 text-amber-400";
+          subText.innerText = "ボタンをおすと またうごくよ";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-amber-300 tracking-widest";
+          break;
+
+        case 'finished':
+          card.classList.add('bg-emerald-950', 'border-emerald-400', 'pulse-fast');
+          iconContainer.classList.add('bg-emerald-500');
+          icon.setAttribute('data-lucide', 'party-popper');
+          icon.className = "w-12 h-12 text-slate-950";
+          text.innerText = "できたーー！！！";
+          text.className = "text-4xl font-black mb-2 text-emerald-300";
+          subText.innerText = "おわりの チャイムが なったよ";
+          digital.className = "text-5xl font-mono mt-4 font-bold text-emerald-300 tracking-widest animate-bounce";
+          break;
+      }
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
